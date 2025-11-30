@@ -26,7 +26,9 @@ export default function IndividualDishesPage() {
     const loadDishes = async () => {
       try {
         const dishesData = await menusAPI.getAllMenus();
-        setDishes(dishesData);
+        // Filter out "Mâm Cỗ" items to only show individual dishes
+        const individualDishes = dishesData.filter(dish => dish.category !== "Mâm Cỗ");
+        setDishes(individualDishes);
       } catch (error) {
         console.error('Failed to load dishes:', error);
         toast({

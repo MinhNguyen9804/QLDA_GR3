@@ -286,15 +286,6 @@ export default function AuthPage() {
                 </Tabs>
               </div>
 
-              {/* Demo credentials */}
-              <div className="mt-6 p-4 bg-muted/50 rounded-lg">
-                <p className="text-sm font-medium mb-2">Tài khoản demo:</p>
-                <div className="text-xs space-y-1 text-muted-foreground">
-                  <div>👑 Admin: admin@example.com / password</div>
-                  <div>👤 Khách hàng: user@example.com / password</div>
-                  <div>🚚 Shipper: shipper@example.com / password</div>
-                </div>
-              </div>
             </TabsContent>
 
             <TabsContent value="register" className="space-y-4 mt-6">

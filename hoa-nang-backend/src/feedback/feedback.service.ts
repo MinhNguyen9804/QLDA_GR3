@@ -111,19 +111,19 @@ export class FeedbackService {
   }
 
 
-  async approve(id: number): Promise<any> {
+  async remove(id: number): Promise<any> {
     await this.findOne(id);
-    return this.prisma.feedback.update({
+    return this.prisma.feedback.delete({
       where: { id },
-      data: { isApproved: true },
-    });
-  }
-
-  async reject(id: number): Promise<any> {
-    await this.findOne(id);
-    return this.prisma.feedback.update({
-      where: { id },
-      data: { isApproved: false },
+      select: {
+        id: true,
+        orderId: true,
+        rating: true,
+        comment: true,
+        isApproved: true,
+        createdAt: true,
+        updatedAt: true
+      }
     });
   }
 

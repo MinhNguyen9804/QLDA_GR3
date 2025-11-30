@@ -76,7 +76,7 @@ export class OrdersService {
   async findOne(id: number) {
     const order = await this.prisma.order.findUnique({
       where: { id },
-      include: { items: { include: { menu: true } }, user: true, payment: true, feedback: true, delivery: true },
+      include: { items: { include: { menu: true } }, user: true, payment: true, delivery: true },
     });
     if (!order) {
       throw new NotFoundException(`Order with ID ${id} not found`);

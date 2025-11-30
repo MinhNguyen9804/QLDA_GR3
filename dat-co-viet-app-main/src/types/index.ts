@@ -107,7 +107,7 @@ export interface Message {
   toUserName: string;
   toUserRole: User['role'];
   content: string;
-  messageType: 'text' | 'image' | 'system';
+  messageType: 'text' | 'image' | 'file' | 'system';
   images?: string[];
   isRead: boolean;
   createdAt: Date;
@@ -137,7 +137,7 @@ export interface ChatContextType {
   activeConversation: Conversation | null;
   messages: Message[];
   unreadCount: number;
-  sendMessage: (conversationId: string, content: string, messageType?: 'text' | 'image') => Promise<void>;
+  sendMessage: (conversationId: string, content: string, messageType?: 'text' | 'image' | 'file') => Promise<void>;
   markAsRead: (conversationId: string) => void;
   createConversation: (participantIds: string[], orderId?: string) => string;
   setActiveConversation: (conversationId: string | null) => void;

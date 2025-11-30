@@ -4,12 +4,14 @@ import { JwtService } from '@nestjs/jwt';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import * as bcrypt from 'bcrypt';
+import { EmailService } from '../email/email.service';
 
 @Injectable()
 export class AuthService {
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
+    private emailService: EmailService,
   ) {}
 
   async register(registerDto: RegisterDto) {
@@ -32,6 +34,12 @@ export class AuthService {
           phone: registerDto.phone,
         },
       });
+      // Send welcome email asynchronously (don't wait for it to complete)
+      this.emailService.sendWelcomeEmail(user.email, user.name)
+        .catch(error => {
+          console.error('Failed to send welcome email:', error);
+        });
+
       return this.generateTokens(user.id, user.email, user.role);
     } catch (error) {
       console.error('Registration error:', error);

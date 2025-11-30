@@ -132,17 +132,19 @@ export default function DishDetailPage() {
       return;
     }
     
-    // Add dish to cart first
+    // Redirect to checkout page with the current dish as direct order
     if (dish) {
-      addToCart(dish, quantity);
-      toast({
-        title: "Đã thêm vào giỏ hàng",
-        description: `${dish.name} (x${quantity}) đã được thêm vào giỏ hàng`,
+      navigate("/checkout", {
+        state: {
+          directOrder: {
+            dish,
+            quantity,
+            notes,
+            totalPrice: dish.price * quantity
+          }
+        }
       });
     }
-    
-    // Redirect to checkout page for logged in users
-    navigate("/checkout");
   };
 
   const totalPrice = dish.price * quantity;
