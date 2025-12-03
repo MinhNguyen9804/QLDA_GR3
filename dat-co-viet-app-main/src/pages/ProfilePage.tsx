@@ -301,7 +301,7 @@ const ProfilePage = () => {
                 <Calendar className="w-5 h-5 text-primary" />
                 <div>
                   <p className="text-sm text-muted-foreground">Thành viên từ</p>
-                  <p className="font-medium">{user.createdAt.toLocaleDateString('vi-VN')}</p>
+                  <p className="font-medium">{user.createdAt ? new Date(user.createdAt).toLocaleDateString('vi-VN') : 'N/A'}</p>
                 </div>
               </div>
             </div>

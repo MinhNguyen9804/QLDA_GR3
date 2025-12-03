@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
-import { Conversation, Message, ChatContextType } from '@/types';
+import { Conversation, Message, ChatContextType, User } from '@/types';
 import { chatAPI } from '@/services/api';
 import io, { Socket } from 'socket.io-client';
 
@@ -17,6 +17,12 @@ export function ChatProvider({ children }: ChatProviderProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [socket, setSocket] = useState<Socket | null>(null);
+  const activeConversationRef = useRef<Conversation | null>(null);
+
+  // Keep ref in sync with activeConversation
+  useEffect(() => {
+    activeConversationRef.current = activeConversation;
+  }, [activeConversation]);
 
   // Initialize WebSocket connection
   useEffect(() => {
@@ -40,6 +46,10 @@ export function ChatProvider({ children }: ChatProviderProps) {
         newSocket.on('new_message', (message: any) => {
           console.log('New message received:', message);
           
+          // Log the raw message for debugging
+          console.log('Raw message fields:', Object.keys(message));
+          console.log('message.roomId:', message.roomId, 'message.sender:', message.sender);
+           
           // Format the message to match our Message type
           const formattedMessage = {
             id: message.id?.toString() || `socket-${Date.now()}`,
@@ -83,17 +93,69 @@ export function ChatProvider({ children }: ChatProviderProps) {
             });
           }
           
-          // Update conversation last message
-          setConversations(prev => prev.map(conv =>
-            conv.id === message.roomId?.toString() || conv.id === message.conversationId
-              ? { ...conv, lastMessage: formattedMessage }
-              : conv
-          ));
+          // Update conversation last message and increment unread count if message is not from current user
+          setConversations(prev => prev.map(conv => {
+            if (conv.id === message.roomId?.toString() || conv.id === message.conversationId) {
+              const isOwnMessage = formattedMessage.fromUserId === user?.id?.toString();
+              const shouldIncrement = !isOwnMessage && !formattedMessage.isRead;
+              return {
+                ...conv,
+                lastMessage: formattedMessage,
+                unreadCount: shouldIncrement ? conv.unreadCount + 1 : conv.unreadCount
+              };
+            }
+            return conv;
+          }));
         });
 
         newSocket.on('messages_read', (data: { roomId: number; userId: number }) => {
           // Handle messages read event
           console.log('Messages read:', data);
+        });
+
+        newSocket.on('new_message_notification', (data: { roomId: number; message: any }) => {
+          console.log('New message notification received:', data);
+          // Format the message
+          const formattedMessage = {
+            id: data.message.id?.toString() || `socket-${Date.now()}`,
+            conversationId: data.roomId.toString(),
+            fromUserId: data.message.senderId?.toString() || data.message.sender?.id?.toString(),
+            fromUserName: data.message.sender?.name || 'Người dùng',
+            fromUserRole: (data.message.sender?.role || 'customer') as User['role'],
+            toUserId: 'admin',
+            toUserName: 'Hỗ trợ Hoa nắng',
+            toUserRole: 'admin' as User['role'],
+            content: data.message.message || data.message.content,
+            messageType: 'text' as const,
+            isRead: false,
+            createdAt: new Date(data.message.createdAt || Date.now()),
+            readAt: undefined
+          };
+
+          // Update conversation list for admin users
+          // If the conversation exists, update its last message and increment unread count
+          setConversations(prev => prev.map(conv => {
+            if (conv.id === data.roomId.toString()) {
+              return {
+                ...conv,
+                lastMessage: formattedMessage,
+                unreadCount: conv.unreadCount + 1
+              };
+            }
+            return conv;
+          }));
+
+          // If the active conversation matches this room, also add the message to messages
+          if (activeConversationRef.current?.id === data.roomId.toString()) {
+            setMessages(prev => {
+              // Check if message with same ID already exists
+              const messageExists = prev.some(msg => msg.id === formattedMessage.id);
+              if (messageExists) {
+                return prev;
+              }
+              return [...prev, formattedMessage];
+            });
+          }
         });
 
         setSocket(newSocket);
@@ -104,6 +166,15 @@ export function ChatProvider({ children }: ChatProviderProps) {
       }
     }
   }, [user]);
+
+  // Re-join chat room when socket reconnects or active conversation changes
+  useEffect(() => {
+    if (socket && activeConversationRef.current) {
+      const roomId = parseInt(activeConversationRef.current.id);
+      socket.emit('join_chat_room', roomId);
+      console.log(`Re-joined chat room ${roomId} on socket change`);
+    }
+  }, [socket]);
 
   // Load conversations and messages
   useEffect(() => {
@@ -286,14 +357,14 @@ export function ChatProvider({ children }: ChatProviderProps) {
       await chatAPI.markMessagesAsRead(roomId);
 
       // Update local state
-      setMessages(prev => prev.map(msg => 
-        msg.conversationId === conversationId && !msg.isRead 
+      setMessages(prev => prev.map(msg =>
+        msg.conversationId === conversationId && !msg.isRead
           ? { ...msg, isRead: true, readAt: new Date() }
           : msg
       ));
 
-      setConversations(prev => prev.map(conv => 
-        conv.id === conversationId 
+      setConversations(prev => prev.map(conv =>
+        conv.id === conversationId
           ? { ...conv, unreadCount: 0 }
           : conv
       ));
@@ -304,6 +375,21 @@ export function ChatProvider({ children }: ChatProviderProps) {
       }
     } catch (error) {
       console.error('Error marking messages as read:', error);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    if (!user) return;
+
+    try {
+      // Get all conversation IDs with unread messages
+      const unreadConversations = conversations.filter(conv => conv.unreadCount > 0);
+      // Call markAsRead for each conversation
+      for (const conv of unreadConversations) {
+        await markAsRead(conv.id);
+      }
+    } catch (error) {
+      console.error('Error marking all messages as read:', error);
     }
   };
 
@@ -366,6 +452,7 @@ export function ChatProvider({ children }: ChatProviderProps) {
     unreadCount,
     sendMessage,
     markAsRead,
+    markAllAsRead,
     createConversation,
     setActiveConversation: setActiveConversationHandler,
     isLoading

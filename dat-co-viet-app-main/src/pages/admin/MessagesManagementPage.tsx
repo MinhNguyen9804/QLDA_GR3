@@ -1,22 +1,20 @@
 import { useChat } from "@/contexts/ChatContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { MessageSquare, Search, Filter, Mail, User, Clock, CheckCircle, Plus } from "lucide-react";
+import { MessageSquare, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChatWindow, CompactChatWindow } from "@/components/ChatWindow";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const MessagesManagementPage = () => {
-  const { conversations, activeConversation, setActiveConversation, unreadCount } = useChat();
+  const { conversations, activeConversation, setActiveConversation } = useChat();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [conversationsPerPage] = useState(10);
+  const [conversationsPerPage] = useState(15);
 
   // Filter conversations based on active tab and search term
   const filteredConversations = conversations.filter(conv => {
@@ -25,13 +23,10 @@ const MessagesManagementPage = () => {
       conv.lastMessage?.content.toLowerCase().includes(searchTerm.toLowerCase())
     );
     
-    const matchesTab = activeTab === "all" ||
-      (activeTab === "unread" && conv.unreadCount > 0);
+    const matchesTab = activeTab === "all";
 
     return matchesSearch && matchesTab;
   });
-
-  const unreadConversations = conversations.filter(conv => conv.unreadCount > 0);
 
   // Pagination logic
   const indexOfLastConversation = currentPage * conversationsPerPage;
@@ -67,27 +62,17 @@ const MessagesManagementPage = () => {
             <h1 className="text-3xl font-bold">Tin nhắn & Hỗ trợ khách hàng</h1>
             <p className="text-muted-foreground mt-1">Quản lý và trả lời tin nhắn từ khách hàng</p>
           </div>
-          <Badge variant="secondary" className="bg-green-100 text-green-800">
-            <CheckCircle className="w-4 h-4 mr-1" />
-            {unreadCount} tin nhắn mới
-          </Badge>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
           {/* Conversations Sidebar */}
           <div className="lg:col-span-1 space-y-6">
             {/* Stats Cards */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <Card>
                 <CardContent className="p-4 text-center">
                   <div className="text-2xl font-bold text-blue-600">{conversations.length}</div>
                   <div className="text-sm text-muted-foreground">Tổng số</div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4 text-center">
-                  <div className="text-2xl font-bold text-orange-600">{unreadConversations.length}</div>
-                  <div className="text-sm text-muted-foreground">Chưa đọc</div>
                 </CardContent>
               </Card>
             </div>
@@ -116,14 +101,6 @@ const MessagesManagementPage = () => {
                     onClick={() => setActiveTab("all")}
                   >
                     Tất cả ({conversations.length})
-                  </Button>
-                  <Button
-                    variant={activeTab === "unread" ? "secondary" : "ghost"}
-                    size="sm"
-                    className="w-full justify-start"
-                    onClick={() => setActiveTab("unread")}
-                  >
-                    Chưa đọc ({unreadConversations.length})
                   </Button>
                 </div>
               </CardContent>

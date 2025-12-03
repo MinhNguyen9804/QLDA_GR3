@@ -14,7 +14,7 @@ import { ordersAPI, paymentsAPI } from "@/services/api";
 export default function CheckoutPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
   const { cartItems, totalPrice, clearCart, addToCart } = useCart();
   const [isLoading, setIsLoading] = useState(false);
@@ -29,10 +29,26 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     // Check if we have a direct order from navigation state
+    console.log('CheckoutPage location.state:', location.state);
+    console.log('Cart items:', cartItems);
     if (location.state?.directOrder) {
+      console.log('Direct order received:', location.state.directOrder);
       setDirectOrder(location.state.directOrder);
+    } else {
+      console.log('No direct order in location.state');
     }
   }, [location.state]);
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      toast({
+        title: "Vui lòng đăng nhập",
+        description: "Bạn cần đăng nhập để thanh toán.",
+        variant: "destructive"
+      });
+      navigate("/auth");
+    }
+  }, [authLoading, user, toast, navigate]);
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('vi-VN', {
@@ -208,6 +224,24 @@ export default function CheckoutPage() {
     }));
   };
 
+  // Debug logging
+  console.log('CheckoutPage render - directOrder:', directOrder);
+  console.log('CheckoutPage render - cartItems:', cartItems);
+  console.log('CheckoutPage render - totalPrice:', totalPrice);
+
+  if (authLoading) {
+    return (
+      <div className="container mx-auto px-4 py-8 text-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+        <p className="mt-4">Đang tải...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    // Already redirected by useEffect, but just in case render nothing
+    return null;
+  }
 
   return (
     <div className="container mx-auto px-4 py-6">
@@ -362,7 +396,7 @@ export default function CheckoutPage() {
                   <div className="space-y-2">
                     <div className="flex justify-between">
                       <span>Tạm tính:</span>
-                      <span>{formatPrice(totalPrice)}</span>
+                      <span>{formatPrice(directOrder ? directOrder.totalPrice : totalPrice)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Phí giao hàng:</span>

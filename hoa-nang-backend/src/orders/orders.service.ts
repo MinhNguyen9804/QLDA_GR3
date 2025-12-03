@@ -70,7 +70,22 @@ export class OrdersService {
   }
 
   async findAll() {
-    return this.prisma.order.findMany({ include: { user: true, items: true } });
+    return this.prisma.order.findMany({
+      include: {
+        user: true,
+        items: {
+          include: {
+            menu: {
+              select: {
+                id: true,
+                name: true,
+                price: true,
+              },
+            },
+          },
+        },
+      },
+    });
   }
 
   async findOne(id: number) {

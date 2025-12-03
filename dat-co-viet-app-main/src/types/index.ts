@@ -28,6 +28,8 @@ export interface Dish {
   isSpicy?: boolean;
   preparationTime?: number;
   tags?: string[];
+  rating?: number;
+  reviewCount?: number;
 }
 
 export interface FeastSet {
@@ -95,6 +97,7 @@ export interface Review {
   adminResponse?: string;
   createdAt: Date;
   approvedAt?: Date;
+  dishName?: string;
 }
 
 export interface Message {
@@ -139,6 +142,7 @@ export interface ChatContextType {
   unreadCount: number;
   sendMessage: (conversationId: string, content: string, messageType?: 'text' | 'image' | 'file') => Promise<void>;
   markAsRead: (conversationId: string) => void;
+  markAllAsRead: () => Promise<void>;
   createConversation: (participantIds: string[], orderId?: string) => string;
   setActiveConversation: (conversationId: string | null) => void;
   isLoading: boolean;

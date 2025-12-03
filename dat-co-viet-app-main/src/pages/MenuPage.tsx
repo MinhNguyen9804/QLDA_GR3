@@ -3,9 +3,9 @@ import { FeastCard } from "@/components/FeastCard";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Search, Filter, Grid, List, Loader2 } from "lucide-react";
-import { menusAPI, feastSetsAPI } from "@/services/api";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Search, Filter, Grid, List, Loader2, Star } from "lucide-react";
+import { menusAPI, feastSetsAPI, feedbackAPI } from "@/services/api";
 import { Dish, FeastSet } from "@/types";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
@@ -22,7 +22,7 @@ export default function MenuPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const categories = ["Tất cả", "Gia đình", "Tiệc cưới", "Giỗ tổ tiên", "Thôi nôi"];
+  const categories = ["Tất cả"];
   const dishCategories = ["Tất cả", "Khai vị", "Món chính", "Món phụ", "Tráng miệng"];
 
   useEffect(() => {
@@ -35,24 +35,8 @@ export default function MenuPage() {
       // Load all menu items from backend API
       const allMenuItems = await menusAPI.getAllMenus();
       
-      // Categorize items
-      const feastSetsData = allMenuItems
-        .filter(item => item.category === "Mâm Cỗ")
-        .map(item => ({
-          id: item.id,
-          name: item.name,
-          description: item.description,
-          image: item.image,
-          price: item.price,
-          dishes: [],
-          servings: 4,
-          category: item.category,
-          isPopular: true,
-          rating: 4.8,
-          reviewCount: 124,
-          isActive: item.isAvailable,
-          tags: [],
-        }));
+      // Use real feast sets with real rating data
+      const feastSetsData = await feastSetsAPI.getAllFeastSets();
       
       const individualDishes = allMenuItems.filter(item =>
         item.category !== "Mâm Cỗ" && item.category !== "Đồ uống" && item.category !== "Đồ Uống"
@@ -61,10 +45,60 @@ export default function MenuPage() {
       const drinksData = allMenuItems.filter(item =>
         item.category === "Đồ uống" || item.category === "Đồ Uống"
       );
+
+      // Enrich individual dishes with ratings
+      const dishesWithRatings = await Promise.all(
+        individualDishes.map(async (dish) => {
+          try {
+            const reviews = await feedbackAPI.getFeedbackByMenu(dish.id);
+            const reviewCount = reviews.length;
+            const rating = reviewCount > 0
+              ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
+              : 0;
+            return {
+              ...dish,
+              rating: parseFloat(rating.toFixed(1)),
+              reviewCount,
+            };
+          } catch (error) {
+            console.error(`Failed to fetch reviews for dish ${dish.id}:`, error);
+            return {
+              ...dish,
+              rating: 0,
+              reviewCount: 0,
+            };
+          }
+        })
+      );
+
+      // Enrich drinks with ratings (optional, likely zero)
+      const drinksWithRatings = await Promise.all(
+        drinksData.map(async (drink) => {
+          try {
+            const reviews = await feedbackAPI.getFeedbackByMenu(drink.id);
+            const reviewCount = reviews.length;
+            const rating = reviewCount > 0
+              ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
+              : 0;
+            return {
+              ...drink,
+              rating: parseFloat(rating.toFixed(1)),
+              reviewCount,
+            };
+          } catch (error) {
+            console.error(`Failed to fetch reviews for drink ${drink.id}:`, error);
+            return {
+              ...drink,
+              rating: 0,
+              reviewCount: 0,
+            };
+          }
+        })
+      );
       
       setFeastSets(feastSetsData);
-      setDishes(individualDishes);
-      setDrinks(drinksData);
+      setDishes(dishesWithRatings);
+      setDrinks(drinksWithRatings);
     } catch (error) {
       console.error('Failed to load data:', error);
       toast({
@@ -77,11 +111,36 @@ export default function MenuPage() {
     }
   };
 
+  // Listen for review submissions to refresh rating data
+  useEffect(() => {
+    const handleReviewSubmitted = () => {
+      loadData();
+    };
+    window.addEventListener('reviewSubmitted', handleReviewSubmitted);
+    return () => window.removeEventListener('reviewSubmitted', handleReviewSubmitted);
+  }, [loadData]);
+
+  const matchesCategory = (set: FeastSet, category: string): boolean => {
+    if (category === "Tất cả") return true;
+    const lowerCategory = category.toLowerCase();
+    // Check name, description, category field, tags
+    if (set.name.toLowerCase().includes(lowerCategory) ||
+        set.description.toLowerCase().includes(lowerCategory) ||
+        set.category.toLowerCase().includes(lowerCategory)) {
+      return true;
+    }
+    // Check tags if present
+    if (set.tags && set.tags.some(tag => tag.toLowerCase().includes(lowerCategory))) {
+      return true;
+    }
+    return false;
+  };
+
   const filteredSets = feastSets.filter(set => {
     const matchesSearch = set.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          set.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === "Tất cả" || set.category === selectedCategory;
-    return matchesSearch && matchesCategory && set.isActive;
+    const matchesCat = matchesCategory(set, selectedCategory);
+    return matchesSearch && matchesCat && set.isActive;
   });
 
   const filteredDishes = dishes.filter(dish => {
@@ -122,16 +181,29 @@ export default function MenuPage() {
     }).format(price);
   };
 
-  const DishCard = ({ dish }: { dish: Dish }) => (
-    <Card className="overflow-hidden hover:shadow-warm transition-smooth cursor-pointer group">
-      <div className="relative">
-        <img
-          src={dish.image}
-          alt={dish.name}
-          className="w-full h-40 object-cover group-hover:scale-105 transition-smooth"
-        />
-        {/* Vegetarian and Spicy badges can be added later when we have this data */}
-      </div>
+  const DishCard = ({ dish }: { dish: Dish }) => {
+    const rating = dish.rating ?? 0;
+    const reviewCount = dish.reviewCount ?? 0;
+    const hasReviews = rating > 0 && reviewCount > 0;
+    return (
+      <Card className="overflow-hidden hover:shadow-warm transition-smooth cursor-pointer group">
+        <div className="relative">
+          <img
+            src={dish.image}
+            alt={dish.name}
+            className="w-full h-40 object-cover group-hover:scale-105 transition-smooth"
+          />
+          {/* Rating badge */}
+          <div className="absolute top-3 right-3 flex items-center gap-1 bg-background/90 px-2 py-1 rounded-full text-sm">
+            <Star className={`w-4 h-4 ${hasReviews ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`} />
+            <span className="font-medium">{rating.toFixed(1)}</span>
+            {hasReviews ? (
+              <span className="text-muted-foreground text-sm">({reviewCount} đánh giá)</span>
+            ) : (
+              <span className="text-muted-foreground text-sm">Chưa có đánh giá</span>
+            )}
+          </div>
+        </div>
       
       <CardContent className="p-4">
         <div className="space-y-2">
@@ -145,23 +217,27 @@ export default function MenuPage() {
           )}
           <div className="flex items-center justify-between pt-2">
             <div>
-              <span className="text-lg font-bold text-primary">
+              <span className="text-2xl font-bold text-primary">
                 {formatPrice(dish.price)}
               </span>
               <span className="text-muted-foreground text-sm ml-1">/ {dish.unit}</span>
             </div>
-            <Button 
-              size="sm" 
-              variant="hero"
-              onClick={() => handleViewDetails(dish.id, 'dish')}
-            >
-              Xem chi tiết
-            </Button>
           </div>
         </div>
       </CardContent>
+      
+      <CardFooter className="p-4 pt-0">
+        <Button
+          variant="hero"
+          className="w-full"
+          onClick={() => handleViewDetails(dish.id, 'dish')}
+        >
+          Xem chi tiết
+        </Button>
+      </CardFooter>
     </Card>
   );
+  }
 
   if (isLoading) {
     return (

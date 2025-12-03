@@ -49,6 +49,15 @@ const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
         const errorText = await response.text();
         console.log('Error response text:', errorText);
       }
+      // If unauthorized (401), clear token and user
+      if (response.status === 401) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        // Optionally redirect to login page
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+      }
       throw new Error(errorMessage);
     }
 
@@ -97,6 +106,20 @@ export const authAPI = {
   logout: () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+  },
+
+  forgotPassword: async (email: string) => {
+    return await apiRequest('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  resetPassword: async (token: string, newPassword: string) => {
+    return await apiRequest('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, password: newPassword }),
+    });
   },
 };
 
@@ -357,6 +380,7 @@ export const feedbackAPI = {
       status: review.status,
       createdAt: new Date(review.createdAt),
       approvedAt: review.approvedAt ? new Date(review.approvedAt) : undefined,
+      dishName: review.dishName,
     }));
   },
 
@@ -418,43 +442,101 @@ export const feastSetsAPI = {
     // Get all menus and filter for feast sets (category = "Mâm Cỗ")
     const allMenus = await menusAPI.getAllMenus();
     const feastSets = allMenus.filter(menu => menu.category === 'Mâm Cỗ');
-    
-    return feastSets.map(menu => ({
-      id: menu.id,
-      name: menu.name,
-      description: menu.description,
-      image: menu.image,
-      price: menu.price,
-      dishes: [],
-      servings: 4,
-      category: menu.category,
-      isPopular: true,
-      rating: 4.8,
-      reviewCount: 124,
-      isActive: menu.isAvailable,
-      tags: ['Truyền thống', 'Ấm cúng'],
-    }));
+
+    // Fetch reviews for each feast set in parallel
+    const feastSetsWithReviews = await Promise.all(
+      feastSets.map(async (menu) => {
+        try {
+          const reviews = await feedbackAPI.getFeedbackByMenu(menu.id);
+          const reviewCount = reviews.length;
+          const rating = reviewCount > 0
+            ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
+            : 0;
+          return {
+            id: menu.id,
+            name: menu.name,
+            description: menu.description,
+            image: menu.image,
+            price: menu.price,
+            dishes: [],
+            servings: 4,
+            category: menu.category,
+            isPopular: true,
+            rating: parseFloat(rating.toFixed(1)), // round to 1 decimal
+            reviewCount,
+            isActive: menu.isAvailable,
+            tags: ['Truyền thống', 'Ấm cúng'],
+          };
+        } catch (error) {
+          console.error(`Failed to fetch reviews for menu ${menu.id}:`, error);
+          // Fallback to default values
+          return {
+            id: menu.id,
+            name: menu.name,
+            description: menu.description,
+            image: menu.image,
+            price: menu.price,
+            dishes: [],
+            servings: 4,
+            category: menu.category,
+            isPopular: true,
+            rating: 0,
+            reviewCount: 0,
+            isActive: menu.isAvailable,
+            tags: ['Truyền thống', 'Ấm cúng'],
+          };
+        }
+      })
+    );
+
+    return feastSetsWithReviews;
   },
 
   getFeastSetById: async (id: string): Promise<FeastSet> => {
     // Get menu item by ID and convert to feast set format
     const menuItem = await menusAPI.getMenuById(id);
     
-    return {
-      id: menuItem.id,
-      name: menuItem.name,
-      description: menuItem.description,
-      image: menuItem.image,
-      price: menuItem.price,
-      dishes: [],
-      servings: 4,
-      category: menuItem.category,
-      isPopular: true,
-      rating: 4.8,
-      reviewCount: 124,
-      isActive: menuItem.isAvailable,
-      tags: ['Truyền thống', 'Ấm cúng'],
-    };
+    try {
+      const reviews = await feedbackAPI.getFeedbackByMenu(id);
+      const reviewCount = reviews.length;
+      const rating = reviewCount > 0
+        ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
+        : 0;
+      
+      return {
+        id: menuItem.id,
+        name: menuItem.name,
+        description: menuItem.description,
+        image: menuItem.image,
+        price: menuItem.price,
+        dishes: [],
+        servings: 4,
+        category: menuItem.category,
+        isPopular: true,
+        rating: parseFloat(rating.toFixed(1)),
+        reviewCount,
+        isActive: menuItem.isAvailable,
+        tags: ['Truyền thống', 'Ấm cúng'],
+      };
+    } catch (error) {
+      console.error(`Failed to fetch reviews for menu ${id}:`, error);
+      // Fallback
+      return {
+        id: menuItem.id,
+        name: menuItem.name,
+        description: menuItem.description,
+        image: menuItem.image,
+        price: menuItem.price,
+        dishes: [],
+        servings: 4,
+        category: menuItem.category,
+        isPopular: true,
+        rating: 0,
+        reviewCount: 0,
+        isActive: menuItem.isAvailable,
+        tags: ['Truyền thống', 'Ấm cúng'],
+      };
+    }
   },
 };
 

@@ -22,7 +22,7 @@ export class EmailService {
   }
 
   async sendWelcomeEmail(email: string, name: string) {
-    const subject = 'Chào mừng đến với Đất Cổ Việt';
+    const subject = 'Chào mừng đến với Hoa nắng';
     const html = `
       <!DOCTYPE html>
       <html>
@@ -40,12 +40,12 @@ export class EmailService {
       <body>
         <div class="container">
           <div class="header">
-            <h1>Đất Cổ Việt</h1>
+            <h1>Hoa nắng</h1>
             <p>Ẩm thực truyền thống Việt Nam</p>
           </div>
           <div class="content">
             <h2>Xin chào ${name}!</h2>
-            <p>Cảm ơn bạn đã đăng ký tài khoản tại Đất Cổ Việt.</p>
+            <p>Cảm ơn bạn đã đăng ký tài khoản tại Hoa nắng.</p>
             <p>Tài khoản của bạn đã được tạo thành công. Bây giờ bạn có thể:</p>
             <ul>
               <li>Đặt món ăn trực tuyến</li>
@@ -54,10 +54,10 @@ export class EmailService {
               <li>Tham gia chương trình khách hàng thân thiết</li>
             </ul>
             <p>Nếu bạn có bất kỳ câu hỏi nào, đừng ngần ngại liên hệ với chúng tôi.</p>
-            <p>Trân trọng,<br>Đội ngũ Đất Cổ Việt</p>
+            <p>Trân trọng,<br>Đội ngũ Hoa nắng</p>
           </div>
           <div class="footer">
-            <p>© 2025 Đất Cổ Việt. All rights reserved.</p>
+            <p>© 2025 Hoa nắng. All rights reserved.</p>
             <p>Email: ${this.configService.get('SMTP_USER')}</p>
           </div>
         </div>
@@ -67,7 +67,7 @@ export class EmailService {
 
     try {
       await this.transporter.sendMail({
-        from: `"Đất Cổ Việt" <${this.configService.get('SMTP_USER')}>`,
+        from: `"Hoa nắng" <${this.configService.get('SMTP_USER')}>`,
         to: email,
         subject: subject,
         html: html,
@@ -99,12 +99,12 @@ export class EmailService {
       <body>
         <div class="container">
           <div class="header">
-            <h1>Đất Cổ Việt</h1>
+            <h1>Hoa nắng</h1>
             <p>Xác nhận đơn hàng</p>
           </div>
           <div class="content">
             <h2>Xin chào ${name}!</h2>
-            <p>Cảm ơn bạn đã đặt hàng tại Đất Cổ Việt.</p>
+            <p>Cảm ơn bạn đã đặt hàng tại Hoa nắng.</p>
             <div class="order-details">
               <h3>Thông tin đơn hàng #${orderId}</h3>
               <p><strong>Mã đơn hàng:</strong> ${orderId}</p>
@@ -112,10 +112,10 @@ export class EmailService {
               <p><strong>Tổng tiền:</strong> ${orderDetails.totalAmount?.toLocaleString('vi-VN')} VNĐ</p>
             </div>
             <p>Chúng tôi sẽ liên hệ với bạn trong thời gian sớm nhất để xác nhận đơn hàng.</p>
-            <p>Trân trọng,<br>Đội ngũ Đất Cổ Việt</p>
+            <p>Trân trọng,<br>Đội ngũ Hoa nắng</p>
           </div>
           <div class="footer">
-            <p>© 2025 Đất Cổ Việt. All rights reserved.</p>
+            <p>© 2025 Hoa nắng. All rights reserved.</p>
           </div>
         </div>
       </body>
@@ -124,7 +124,7 @@ export class EmailService {
 
     try {
       await this.transporter.sendMail({
-        from: `"Đất Cổ Việt" <${this.configService.get('SMTP_USER')}>`,
+        from: `"Hoa nắng" <${this.configService.get('SMTP_USER')}>`,
         to: email,
         subject: subject,
         html: html,
@@ -133,6 +133,66 @@ export class EmailService {
       return true;
     } catch (error) {
       console.error('Failed to send order confirmation email:', error);
+      return false;
+    }
+  }
+
+  async sendPasswordResetEmail(email: string, name: string, resetLink: string) {
+    const subject = 'Đặt lại mật khẩu - Hoa nắng';
+    const html = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
+          .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
+          .footer { text-align: center; margin-top: 20px; color: #666; font-size: 14px; }
+          .button { display: inline-block; background: #667eea; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+          .warning { background: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; border-radius: 5px; margin: 20px 0; color: #856404; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>Hoa nắng</h1>
+            <p>Đặt lại mật khẩu</p>
+          </div>
+          <div class="content">
+            <h2>Xin chào ${name}!</h2>
+            <p>Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.</p>
+            <p>Vui lòng nhấp vào nút bên dưới để đặt lại mật khẩu:</p>
+            <div style="text-align: center;">
+              <a href="${resetLink}" class="button">Đặt lại mật khẩu</a>
+            </div>
+            <div class="warning">
+              <p><strong>Lưu ý:</strong> Liên kết này sẽ hết hạn sau 1 giờ.</p>
+              <p>Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.</p>
+            </div>
+            <p>Trân trọng,<br>Đội ngũ Hoa nắng</p>
+          </div>
+          <div class="footer">
+            <p>© 2025 Hoa nắng All rights reserved.</p>
+            <p>Email: ${this.configService.get('SMTP_USER')}</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    try {
+      await this.transporter.sendMail({
+        from: `"Hoa nắng" <${this.configService.get('SMTP_USER')}>`,
+        to: email,
+        subject: subject,
+        html: html,
+      });
+      console.log(`Password reset email sent successfully to ${email}`);
+      return true;
+    } catch (error) {
+      console.error('Failed to send password reset email:', error);
       return false;
     }
   }

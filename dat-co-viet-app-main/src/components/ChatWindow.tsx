@@ -84,9 +84,7 @@ export function ChatWindow({
                   )}
                 </div>
                 
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>Đang trực tuyến</span>
-                </div>
+                {/* Status line removed */}
               </div>
             </div>
             

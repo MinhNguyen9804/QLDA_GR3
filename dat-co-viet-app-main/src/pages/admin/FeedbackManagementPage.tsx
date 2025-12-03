@@ -114,7 +114,6 @@ export default function FeedbackManagementPage() {
                   <TableHead>Đơn hàng</TableHead>
                   <TableHead>Đánh giá</TableHead>
                   <TableHead>Bình luận</TableHead>
-                  <TableHead>Trạng thái</TableHead>
                   <TableHead>Ngày tạo</TableHead>
                   <TableHead>Thao tác</TableHead>
                 </TableRow>
@@ -138,14 +137,6 @@ export default function FeedbackManagementPage() {
                           {feedback.comment || "Không có bình luận"}
                         </p>
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="default"
-                        className="bg-green-500 text-white"
-                      >
-                        Đã duyệt
-                      </Badge>
                     </TableCell>
                     <TableCell>
                       {new Date(feedback.createdAt).toLocaleDateString('vi-VN')}

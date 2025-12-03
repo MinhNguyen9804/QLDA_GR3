@@ -102,9 +102,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const savedMessage = await this.chatService.createMessage(createChatMessageDto, user.userId);
 
       // Broadcast message to all users in the room
+      console.log(`Emitting new_message to room_${data.roomId}`, savedMessage);
       this.server.to(`room_${data.roomId}`).emit('new_message', savedMessage);
 
       // Notify admin users about new message
+      console.log(`Emitting new_message_notification to all users`);
       this.server.emit('new_message_notification', {
         roomId: data.roomId,
         message: savedMessage,

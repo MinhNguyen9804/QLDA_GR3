@@ -21,10 +21,12 @@ model User {
   updatedAt           DateTime      @updatedAt
   name                String
   phone               String
+  address             String?
   orders              Order[]
   shipperDeliveries   Delivery[]
   chatRooms           ChatRoom[]
   chatMessages        ChatMessage[]
+  passwordResetTokens PasswordResetToken[]
 }
 
 model Menu {
@@ -165,4 +167,16 @@ enum ChatStatus {
   ACTIVE
   CLOSED
   ARCHIVED
+}
+
+model PasswordResetToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([expiresAt])
 }
