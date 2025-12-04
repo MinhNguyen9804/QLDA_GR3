@@ -329,7 +329,7 @@ export default function AuthPage() {
                   <Label htmlFor="register-phone">Số điện thoại *</Label>
                   <Input
                     id="register-phone"
-                    placeholder="Nhập số điện thoại (10-11 chữ số)"
+                    placeholder="Nhập số điện thoại (10 chữ số)"
                     value={registerForm.phone}
                     onChange={(e) => setRegisterForm({ ...registerForm, phone: e.target.value })}
                     required
